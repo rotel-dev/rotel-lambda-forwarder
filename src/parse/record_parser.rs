@@ -236,11 +236,11 @@ pub(crate) fn parse_timestamp(value: &JsonValue) -> Option<u64> {
             if let Some(ts_float) = n.as_f64() {
                 if ts_float > 1e12 {
                     // Milliseconds → nanoseconds
-                    let millis = ts_float * 1_000.0;
-                    if millis < 0.0 || millis > u64::MAX as f64 {
+                    let nanos = ts_float * 1_000_000.0;
+                    if nanos < 0.0 || nanos > u64::MAX as f64 {
                         return None;
                     }
-                    Some(millis as u64)
+                    Some(nanos as u64)
                 } else {
                     // Seconds → nanoseconds
                     let nanos = ts_float * 1_000_000_000.0;
@@ -508,7 +508,17 @@ mod tests {
     #[test]
     fn test_parse_timestamp_milliseconds() {
         let value = JsonValue::Number(serde_json::Number::from_f64(1704110400_000.0).unwrap());
-        assert_eq!(parse_timestamp(&value), Some(1704110400_000_000u64));
+        assert_eq!(parse_timestamp(&value), Some(1704110400_000_000_000u64));
+    }
+
+    #[test]
+    fn test_parse_timestamp_units_agree() {
+        // The same instant in seconds, milliseconds and RFC 3339 must give the same nanoseconds.
+        let secs = JsonValue::Number(serde_json::Number::from_f64(1704110400.0).unwrap());
+        let millis = JsonValue::Number(serde_json::Number::from_f64(1704110400_000.0).unwrap());
+        let rfc3339 = JsonValue::String("2024-01-01T12:00:00Z".to_string());
+        assert_eq!(parse_timestamp(&millis), parse_timestamp(&secs));
+        assert_eq!(parse_timestamp(&rfc3339), parse_timestamp(&secs));
     }
 
     #[test]
